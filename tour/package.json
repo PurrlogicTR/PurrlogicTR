@@ -8,6 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "build:single": "vite build --config vite.single.config.js",
+    "test": "node --test test/*.test.js",
+    "audit:depth": "node audit/depth-protocol.mjs --rapide",
     "preview": "vite preview",
     "verifier-moteurs": "node audit/verif-moteurs.mjs",
     "identifier-glb": "node audit/identifier-glb.mjs"

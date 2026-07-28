@@ -1,5 +1,6 @@
 import { HALF } from '../sim/engine.js'
 import { CLASSES } from '../sim/data.js'
+import { formatProtocolStatus } from '../ga/depth-protocol.js'
 
 // Interface du tableau de bord. Trois zones de grille qui ne peuvent pas
 // se chevaucher (barre, escouade + panneau latéral, frise), plus une
@@ -18,7 +19,10 @@ export class HUD {
     this.mGen = document.getElementById('m-gen')
     this.mBest = document.getElementById('m-best')
     this.mMean = document.getElementById('m-mean')
+    this.mDepth = document.getElementById('m-depth')
+    this.mP25 = document.getElementById('m-p25')
     this.mRun = document.getElementById('m-run')
+    this.depthStatus = document.getElementById('depth-status')
     this.saveState = document.getElementById('save-state')
     this.squadList = document.getElementById('squad-list')
     this.squadGen = document.getElementById('squad-gen')
@@ -29,6 +33,7 @@ export class HUD {
     this.onSelectRecord = onSelectRecord
     this.onPickGeneration = onPickGeneration
     this.history = []
+    this.validationHistory = []
     this.squadRows = []
     this.squadFor = null
 
@@ -111,6 +116,7 @@ export class HUD {
     const actions = {
       'save-now': 'save',
       'export-session': 'export',
+      'export-depth-report': 'exportDepthReport',
       'import-session': 'import',
       'wipe-session': 'wipe',
       reset: 'reset',
@@ -209,6 +215,17 @@ export class HUD {
     this.mGen.textContent = generation
     this.mBest.textContent = Math.round(best).toLocaleString('fr-FR')
     this.mMean.textContent = Math.round(mean).toLocaleString('fr-FR')
+  }
+
+  setDepthStatus(protocol, generation) {
+    const validation = protocol.validationBest?.validation
+    this.mDepth.textContent = validation ? validation.medianFloors.toLocaleString('fr-FR') : '—'
+    this.mP25.textContent = validation ? validation.p25Floors.toLocaleString('fr-FR') : '—'
+    this.depthStatus.textContent = formatProtocolStatus(protocol, generation)
+  }
+
+  setFinalReportAvailable(available) {
+    document.getElementById('export-depth-report').disabled = !available
   }
 
   setReplayInfo(text) {
@@ -354,8 +371,9 @@ export class HUD {
     if (gen != null) this.onPickGeneration(gen)
   }
 
-  drawChart(history) {
+  drawChart(history, validationHistory = null) {
     this.history = history ?? []
+    if (validationHistory) this.validationHistory = validationHistory
     const ctx = this.chartCtx
     if (!ctx) return
     const w = this.chartW
@@ -413,6 +431,52 @@ export class HUD {
     line('mean', 'rgba(138,148,153,0.55)', 1.25)
     line('best', '#3fb8a8', 1.75)
 
+    const validations = this.validationHistory.filter(
+      (point) => point.generation >= this.history[0].gen && point.generation <= this.history[n - 1].gen
+    )
+    if (validations.length) {
+      const firstGeneration = this.history[0].gen
+      const generationSpan = Math.max(this.history[n - 1].gen - firstGeneration, 1)
+      const xGeneration = (generation) =>
+        padL + ((generation - firstGeneration) / generationSpan) * plotW
+      const depthValues = validations.flatMap((point) => [point.medianFloors, point.p25Floors])
+      const depthLow = Math.min(...depthValues)
+      const depthHigh = Math.max(...depthValues)
+      const depthSpan = Math.max(depthHigh - depthLow, 1) * 1.2
+      const depthBase = depthLow - Math.max(depthHigh - depthLow, 1) * 0.1
+      const yDepth = (value) => padT + plotH - ((value - depthBase) / depthSpan) * plotH
+
+      ctx.strokeStyle = 'rgba(225,185,85,0.45)'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      validations.forEach((point, index) => {
+        const px = xGeneration(point.generation)
+        const py = yDepth(point.p25Floors)
+        if (index === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      })
+      ctx.stroke()
+
+      ctx.strokeStyle = '#e1b955'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      validations.forEach((point, index) => {
+        const px = xGeneration(point.generation)
+        const py = yDepth(point.medianFloors)
+        if (index === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      })
+      ctx.stroke()
+      ctx.fillStyle = '#e1b955'
+      for (const point of validations) {
+        ctx.beginPath()
+        ctx.arc(xGeneration(point.generation), yDepth(point.medianFloors), 2.5, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.font = '10px ui-monospace, monospace'
+      ctx.fillText(`validation ${depthHigh.toLocaleString('fr-FR')} ét.`, padL, padT + 9)
+    }
+
     // Paliers d'étage franchis : là où le record d'étage progresse
     let seen = -1
     ctx.fillStyle = 'rgba(63,184,168,0.9)'
@@ -441,7 +505,11 @@ export class HUD {
         ctx.arc(x(i), y(point.best), 3, 0, Math.PI * 2)
         ctx.fill()
 
-        const label = `gén. ${point.gen} · étage ${point.floors + 1} · ${Math.round(point.best).toLocaleString('fr-FR')}`
+        const validation = this.validationHistory.find((item) => item.generation === point.gen)
+        const validationLabel = validation
+          ? ` · médiane ${validation.medianFloors.toLocaleString('fr-FR')}`
+          : ''
+        const label = `gén. ${point.gen} · étage ${point.floors + 1} · ${Math.round(point.best).toLocaleString('fr-FR')}${validationLabel}`
         ctx.font = '10px ui-monospace, monospace'
         const tw = ctx.measureText(label).width
         const tx = Math.min(Math.max(x(i) - tw / 2, padL), w - padR - tw)
@@ -475,7 +543,7 @@ export class HUD {
       const btn = document.createElement('button')
       const floor = document.createElement('span')
       floor.className = 'run-floor'
-      floor.textContent = `étage ${rec.floors + 1}`
+      floor.textContent = `médiane ${rec.floors.toLocaleString('fr-FR')}`
       const gen = document.createElement('span')
       gen.className = 'run-gen'
       gen.textContent = `gén. ${rec.generation}`

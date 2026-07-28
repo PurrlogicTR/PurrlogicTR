@@ -4,6 +4,7 @@ import { TICK, TowerRun, mulberry32 } from './sim/engine.js'
 import { describeComposition, randomTeamGenome } from './sim/brain.js'
 import { analyzeRun, compareReports, reportToMarkdown } from './sim/report.js'
 import { AUTOSAVE_EVERY, Evolution, POP_SIZE, WORKER_COUNT } from './ga/evolution.js'
+import { latestTrainingMetrics } from './ga/depth-protocol.js'
 import {
   clearSession, downloadJson, exportSession, importSession, loadSession, saveSession,
 } from './ga/persistence.js'
@@ -64,6 +65,7 @@ let replaySpeed = 1
 let evolution = null
 let hud = null
 let lastReport = null
+let lastDepthReport = null
 
 // Les runs sont déterministes : {genome, seed} suffit à revoir une passe.
 let replayRun = null
@@ -104,14 +106,12 @@ startReplay(bootstrap)
 
 function describeImprovement(best, previous) {
   const compo = describeComposition(best.genome)
+  const depth = best.validation?.medianFloors ?? best.floors
+  const robustness = best.validation?.p25Floors
   if (!previous) {
-    return `Gén. ${best.generation} — première équipe de référence : étage ${best.floors + 1}. Compo : ${compo}.`
+    return `Gén. ${best.generation} — référence de validation : médiane ${depth}, quartile bas ${robustness}. Compo : ${compo}.`
   }
-  const floorNote =
-    best.floors > previous.floors
-      ? `étage ${best.floors + 1} atteint (record précédent : ${previous.floors + 1})`
-      : `étage ${best.floors + 1}, run plus efficace`
-  return `Gén. ${best.generation} — ${floorNote}. Compo : ${compo}.`
+  return `Gén. ${best.generation} — validation améliorée : médiane ${depth}, quartile bas ${robustness}. Compo : ${compo}.`
 }
 
 async function autosave(manual = false) {
@@ -132,7 +132,7 @@ function createEvolution(resumeFrom = null) {
     onSnapshot: (workerId, genomeIndex, snap) => hud?.drawSnapshot(workerId, genomeIndex, snap),
     onGeneration: (gen, best, mean) => {
       hud?.setGenInfo(gen, best, mean)
-      hud?.drawChart(evolution.history)
+      hud?.drawChart(evolution.history, evolution.protocol.validationHistory)
     },
     onNewBest: (best, previous) => {
       hud?.addLog(describeImprovement(best, previous))
@@ -144,8 +144,35 @@ function createEvolution(resumeFrom = null) {
         else pendingRecord = best
       }
     },
+    onValidation: (champion, protocol, improved) => {
+      hud?.setDepthStatus(protocol, evolution.generation)
+      hud?.drawChart(evolution.history, protocol.validationHistory)
+      if (!improved) {
+        hud?.addLog(
+          `Validation gén. ${champion.generation} : médiane ${champion.validation.medianFloors}, ` +
+            `quartile bas ${champion.validation.p25Floors}, pas de nouveau record.`
+        )
+      }
+    },
+    onProtocolStatus: (protocol, generation) => hud?.setDepthStatus(protocol, generation),
     onAutosave: () => autosave(),
+    onStopped: (report) => {
+      lastDepthReport = report
+      hud?.setFinalReportAvailable(true)
+      const verdict = report.verdict.success
+        ? `objectif atteint : +${report.verdict.medianGain} étages médians`
+        : `objectif non atteint : ${report.verdict.medianGain >= 0 ? '+' : ''}${report.verdict.medianGain} étage médian`
+      hud?.addLog(`Entraînement arrêté (${report.stopReason}) — ${verdict}.`)
+      downloadJson(report, `tour-depth-report-gen${report.generation}.json`)
+    },
   })
+  const latestMetrics = latestTrainingMetrics(evolution)
+  if (latestMetrics) {
+    hud?.setGenInfo(latestMetrics.generation, latestMetrics.best, latestMetrics.mean)
+  }
+  hud?.setDepthStatus(evolution.protocol, evolution.generation)
+  lastDepthReport = evolution.protocol.finalTest ?? null
+  hud?.setFinalReportAvailable(Boolean(lastDepthReport))
   evolution.start()
   return evolution
 }
@@ -159,6 +186,11 @@ async function handleSessionAction(action) {
       break
     case 'export':
       downloadJson(exportSession(evolution.snapshotState()), `tour-session-gen${evolution.generation}.json`)
+      break
+    case 'exportDepthReport':
+      if (lastDepthReport) {
+        downloadJson(lastDepthReport, `tour-depth-report-gen${lastDepthReport.generation}.json`)
+      }
       break
     case 'import':
       document.getElementById('import-file').click()
@@ -196,9 +228,13 @@ document.getElementById('import-file').addEventListener('change', async (e) => {
     pinned = false
     pendingRecord = null
     createEvolution(state)
-    hud.drawChart(evolution.history)
+    hud.drawChart(evolution.history, evolution.protocol.validationHistory)
     hud.renderRecords(evolution.records, null)
-    hud.addLog(`Session importée : reprise à la génération ${state.generation}.`)
+    hud.addLog(
+      state.migratedFromV7
+        ? `Session V7 importée : population conservée, nouveau protocole à la génération 0.`
+        : `Session importée : reprise à la génération ${state.generation}.`
+    )
     startReplay(evolution.bestEver ?? bootstrap)
   } catch (err) {
     hud.addLog(`Import impossible : ${err.message}`)
@@ -258,6 +294,7 @@ hud = new HUD({
   onPauseToggle: () => {
     evolution.paused = !evolution.paused
     if (evolution.paused) autosave()
+    hud?.setDepthStatus(evolution.protocol, evolution.generation)
     return evolution.paused
   },
   onReset: async () => {
@@ -265,6 +302,8 @@ hud = new HUD({
     await clearSession()
     pendingRecord = null
     pinned = false
+    lastDepthReport = null
+    hud.setFinalReportAvailable(false)
     hud.addLog('Nouveau départ : population réinitialisée, la tour attend de nouveaux prétendants.')
     hud.resetControls()
     hud.renderRecords([], null)
@@ -332,11 +371,15 @@ async function boot() {
     createEvolution()
   } else if (saved) {
     createEvolution(saved)
-    hud.drawChart(evolution.history)
+    hud.drawChart(evolution.history, evolution.protocol.validationHistory)
     hud.renderRecords(evolution.records, null)
     const time = new Date(saved.savedAt).toLocaleString('fr-FR')
     hud.setSaveState(`Reprise de la session du ${time}`, true)
-    hud.addLog(`Entraînement repris à la génération ${saved.generation}.`)
+    hud.addLog(
+      saved.migratedFromV7
+        ? `Population V7 génération ${saved.lineage.sourceGeneration} forkée : métriques remises à zéro, validation indépendante.`
+        : `Entraînement repris à la génération ${saved.generation}.`
+    )
     if (evolution.bestEver) startReplay(evolution.bestEver)
   } else {
     createEvolution()

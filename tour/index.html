@@ -23,12 +23,20 @@
             <span class="metric-value" id="m-gen">0</span>
           </div>
           <div class="metric">
-            <span class="metric-label">record</span>
+            <span class="metric-label">meilleur bloc</span>
             <span class="metric-value" id="m-best">—</span>
           </div>
           <div class="metric">
             <span class="metric-label">moyenne</span>
             <span class="metric-value dim" id="m-mean">—</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">médiane validation</span>
+            <span class="metric-value depth" id="m-depth">—</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">quartile bas</span>
+            <span class="metric-value depth" id="m-p25">—</span>
           </div>
           <div class="metric wide">
             <span class="metric-label">rejeu en cours</span>
@@ -93,7 +101,8 @@
       <footer class="timeline" id="timeline">
         <div class="timeline-head">
           <h2>Progression</h2>
-          <span class="timeline-hint" id="chart-hint">cliquez la courbe pour rejouer une génération</span>
+          <span class="timeline-hint" id="chart-hint">fitness entraînement · profondeur validation</span>
+          <span class="timeline-status" id="depth-status">protocole profondeur en attente</span>
           <button class="btn icon" id="toggle-timeline" aria-label="Replier la frise" title="Replier la frise">⌄</button>
         </div>
         <canvas id="chart"></canvas>
@@ -106,6 +115,7 @@
     <div class="menu" id="session-menu" hidden>
       <button id="save-now">Sauvegarder maintenant</button>
       <button id="export-session">Exporter (.json)</button>
+      <button id="export-depth-report" disabled>Exporter le bilan profondeur</button>
       <button id="import-session">Importer…</button>
       <hr />
       <button id="wipe-session" class="danger">Effacer la sauvegarde</button>

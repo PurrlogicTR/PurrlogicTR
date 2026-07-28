@@ -1,66 +1,109 @@
-// Persistance de l'entraînement : la population, l'historique et les runs
-// records survivent à un rechargement de page. Stockage dans IndexedDB
-// (capacité bien supérieure à localStorage), plus export/import de fichier
-// pour transporter une session entre machines — ou la reprendre après un
-// entraînement lancé sur GPU loué.
+import { DEFAULT_DEPTH_CONFIG, forkLegacyState } from './depth-protocol.js'
 
 const DB_NAME = 'tour-training'
 const STORE = 'sessions'
 const KEY = 'current'
-export const SAVE_FORMAT = 7
+export const SAVE_FORMAT = 8
 
 function openDb() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1)
-    req.onupgradeneeded = () => {
-      const db = req.result
+    const request = indexedDB.open(DB_NAME, 1)
+    request.onupgradeneeded = () => {
+      const db = request.result
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE)
     }
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
   })
 }
 
-function tx(db, mode, fn) {
+function transaction(db, mode, operation) {
   return new Promise((resolve, reject) => {
-    const t = db.transaction(STORE, mode)
-    const store = t.objectStore(STORE)
-    const req = fn(store)
-    t.oncomplete = () => resolve(req?.result)
-    t.onerror = () => reject(t.error)
+    const current = db.transaction(STORE, mode)
+    const request = operation(current.objectStore(STORE))
+    current.oncomplete = () => resolve(request?.result)
+    current.onerror = () => reject(current.error)
   })
 }
 
-// Les génomes sont des Float32Array : on les stocke en ArrayBuffer, ce
-// qu'IndexedDB sait faire nativement et sans conversion coûteuse.
-function packGenome(g) {
-  return g.buffer.slice(g.byteOffset, g.byteOffset + g.byteLength)
+function packGenome(genome) {
+  return genome.buffer.slice(genome.byteOffset, genome.byteOffset + genome.byteLength)
 }
 
-function unpackGenome(buf) {
-  return new Float32Array(buf)
+function unpackGenome(buffer) {
+  return new Float32Array(buffer)
 }
 
-function packRecord(r) {
-  return { ...r, genome: packGenome(r.genome) }
+function mapRecordGenome(record, mapper) {
+  return { ...record, genome: mapper(record.genome) }
 }
 
-function unpackRecord(r) {
-  return { ...r, genome: unpackGenome(r.genome) }
+function mapProtocolGenomes(protocol, mapper) {
+  if (!protocol) return null
+  return {
+    ...protocol,
+    config: { ...protocol.config },
+    baselineGenome: protocol.baselineGenome ? mapper(protocol.baselineGenome) : null,
+    validationBest: protocol.validationBest
+      ? mapRecordGenome(protocol.validationBest, mapper)
+      : null,
+  }
 }
 
-export async function saveSession(state) {
-  const payload = {
+function legacyRngSeed(generation) {
+  return (0x54_4f_55_52 ^ (generation ?? 0)) >>> 0
+}
+
+function migrateLegacy(legacy) {
+  return forkLegacyState(legacy, {
+    config: DEFAULT_DEPTH_CONFIG,
+    rngSeed: legacyRngSeed(legacy.generation),
+  })
+}
+
+function packState(state, savedAt = new Date().toISOString()) {
+  return {
     format: SAVE_FORMAT,
-    savedAt: new Date().toISOString(),
+    savedAt,
     generation: state.generation,
     population: state.population.map(packGenome),
     history: state.history,
-    records: state.records.map(packRecord),
-    bestEver: state.bestEver ? packRecord(state.bestEver) : null,
+    records: state.records.map((record) => mapRecordGenome(record, packGenome)),
+    bestEver: state.bestEver ? mapRecordGenome(state.bestEver, packGenome) : null,
+    lineage: state.lineage ?? null,
+    protocol: mapProtocolGenomes(state.protocol, packGenome),
   }
+}
+
+function unpackStoredV8(payload) {
+  return {
+    generation: payload.generation,
+    population: payload.population.map(unpackGenome),
+    history: payload.history ?? [],
+    records: (payload.records ?? []).map((record) => mapRecordGenome(record, unpackGenome)),
+    bestEver: payload.bestEver ? mapRecordGenome(payload.bestEver, unpackGenome) : null,
+    lineage: payload.lineage ?? null,
+    protocol: mapProtocolGenomes(payload.protocol, unpackGenome),
+    savedAt: payload.savedAt,
+  }
+}
+
+function unpackStoredV7(payload) {
+  return migrateLegacy({
+    format: 7,
+    savedAt: payload.savedAt,
+    generation: payload.generation,
+    population: payload.population.map(unpackGenome),
+    history: payload.history ?? [],
+    records: (payload.records ?? []).map((record) => mapRecordGenome(record, unpackGenome)),
+    bestEver: payload.bestEver ? mapRecordGenome(payload.bestEver, unpackGenome) : null,
+  })
+}
+
+export async function saveSession(state) {
+  const payload = packState(state)
   const db = await openDb()
-  await tx(db, 'readwrite', (store) => store.put(payload, KEY))
+  await transaction(db, 'readwrite', (store) => store.put(payload, KEY))
   db.close()
   return payload.savedAt
 }
@@ -72,47 +115,28 @@ export async function loadSession() {
   } catch {
     return null
   }
-  const payload = await tx(db, 'readonly', (store) => store.get(KEY))
+  const payload = await transaction(db, 'readonly', (store) => store.get(KEY))
   db.close()
   if (!payload) return null
+  if (payload.format === 7) return unpackStoredV7(payload)
   if (payload.format !== SAVE_FORMAT) {
-    // Les règles du jeu ou la taille des réseaux ont changé : une
-    // reprise silencieuse produirait des génomes incohérents.
     return { incompatible: true, savedAt: payload.savedAt, format: payload.format }
   }
-  return {
-    generation: payload.generation,
-    population: payload.population.map(unpackGenome),
-    history: payload.history ?? [],
-    records: (payload.records ?? []).map(unpackRecord),
-    bestEver: payload.bestEver ? unpackRecord(payload.bestEver) : null,
-    savedAt: payload.savedAt,
-  }
+  return unpackStoredV8(payload)
 }
 
 export async function clearSession() {
   const db = await openDb()
-  await tx(db, 'readwrite', (store) => store.delete(KEY))
+  await transaction(db, 'readwrite', (store) => store.delete(KEY))
   db.close()
 }
 
-// ---- Export / import fichier ----
-// Les génomes sont encodés en base64 des octets bruts du Float32Array.
-//
-// Une version précédente les écrivait en tableaux de nombres arrondis à
-// 4 décimales, pour alléger le fichier. Un audit a montré que c'était
-// destructeur : un run sur vingt seulement se reproduisait à l'identique
-// (écarts jusqu'à 2600 points de fitness). L'arrondi déplace chaque poids
-// d'un rien, mais sur ~12 000 poids cela suffit à faire basculer une
-// décision de réseau — et un run diverge alors complètement. Le base64
-// est à la fois exact et deux fois plus compact que les décimales.
-
-function genomeToBase64(g) {
-  const bytes = new Uint8Array(g.buffer, g.byteOffset, g.byteLength)
+function genomeToBase64(genome) {
+  const bytes = new Uint8Array(genome.buffer, genome.byteOffset, genome.byteLength)
   let binary = ''
-  const CHUNK = 0x8000 // évite de dépasser la taille d'argument de apply()
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK))
+  const chunkSize = 0x8000
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(index, index + chunkSize))
   }
   return btoa(binary)
 }
@@ -120,7 +144,7 @@ function genomeToBase64(g) {
 function base64ToGenome(encoded) {
   const binary = atob(encoded)
   const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index)
   return new Float32Array(bytes.buffer)
 }
 
@@ -132,40 +156,42 @@ export function exportSession(state) {
     generation: state.generation,
     history: state.history,
     population: state.population.map(genomeToBase64),
-    records: state.records.map((r) => ({ ...r, genome: genomeToBase64(r.genome) })),
-    bestEver: state.bestEver ? { ...state.bestEver, genome: genomeToBase64(state.bestEver.genome) } : null,
+    records: state.records.map((record) => mapRecordGenome(record, genomeToBase64)),
+    bestEver: state.bestEver ? mapRecordGenome(state.bestEver, genomeToBase64) : null,
+    lineage: state.lineage ?? null,
+    protocol: mapProtocolGenomes(state.protocol, genomeToBase64),
   }
 }
 
 export function importSession(json) {
-  if (!json || json.format !== SAVE_FORMAT) {
+  if (!json || ![7, SAVE_FORMAT].includes(json.format)) {
     throw new Error(
-      `Fichier incompatible (format ${json?.format ?? '?'}, attendu ${SAVE_FORMAT}). ` +
-        'Il vient probablement d’une version où les règles ou les réseaux étaient différents.'
+      `Fichier incompatible (format ${json?.format ?? '?'}, attendus 7 ou ${SAVE_FORMAT}).`
     )
   }
-  const decode = (g) => (typeof g === 'string' ? base64ToGenome(g) : Float32Array.from(g))
-  return {
+  const decode = (genome) =>
+    typeof genome === 'string' ? base64ToGenome(genome) : Float32Array.from(genome)
+  const decoded = {
+    format: json.format,
+    savedAt: json.savedAt ?? json.exportedAt,
     generation: json.generation ?? 0,
     population: json.population.map(decode),
     history: json.history ?? [],
-    records: (json.records ?? []).map((r) => ({ ...r, genome: decode(r.genome) })),
-    bestEver: json.bestEver ? { ...json.bestEver, genome: decode(json.bestEver.genome) } : null,
+    records: (json.records ?? []).map((record) => mapRecordGenome(record, decode)),
+    bestEver: json.bestEver ? mapRecordGenome(json.bestEver, decode) : null,
+    lineage: json.lineage ?? null,
+    protocol: mapProtocolGenomes(json.protocol, decode),
   }
+  return json.format === 7 ? migrateLegacy(decoded) : decoded
 }
 
 export function downloadJson(data, filename) {
-  const blob = new Blob([JSON.stringify(data, null, json2Space(data))], { type: 'application/json' })
+  const content = typeof data === 'string' ? data : JSON.stringify(data, null, data?.population ? 0 : 2)
+  const blob = new Blob([content], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.click()
   URL.revokeObjectURL(url)
-}
-
-// Les sessions (gros tableaux de poids) sont écrites compactes ; les
-// rapports, destinés à être lus, sont indentés.
-function json2Space(data) {
-  return data?.population ? 0 : 2
 }
