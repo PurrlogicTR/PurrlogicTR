@@ -3,3 +3,4 @@ dist
 dist-single
 *.local
 package-lock.json
+desktop.ini
