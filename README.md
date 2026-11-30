@@ -1,4 +1,5 @@
-<h1 align="center">Théo Rochet · Purrlogic</h1>
+<p align="center"><a href="https://purrlogic.dev"><img src="assets/banner.png" alt="Théo Rochet · Purrlogic"></a></p>
+<p align="center"><sub>Indie studio in Besançon, France: games, AI tools and custom apps, from prototype to production.</sub></p>
 
 <p align="center">
   <b>Je conçois des jeux, des outils IA et des apps sur mesure, du prototype à la mise en prod.</b><br>
@@ -28,6 +29,17 @@
 ---
 
 ### Projets phares
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://github.com/PurrlogicTR/PurposeOfTheRim"><img src="assets/purpose-of-the-rim.webp" alt="Purpose of the Rim"></a></td>
+    <td width="50%"><a href="https://github.com/PurrlogicTR/TraumaOfTheRim"><img src="assets/trauma-of-the-rim.webp" alt="Trauma of the Rim"></a></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Vie intérieure des colons : motivation, buts de vie, cauchemar</sub></td>
+    <td align="center"><sub>Santé mentale : les traumatismes non soignés deviennent des traits</sub></td>
+  </tr>
+</table>
 
 **[Borne photobooth IA](https://purrlogic.dev)** · <sub>projet client</sub><br>
 Borne événementielle qui transforme les invités en œuvres IA : photo, vidéo, QR, licences, mises à jour signées. Développée pour un loueur événementiel.
