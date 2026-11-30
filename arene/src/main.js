@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { Sim, TICK, mulberry32, randomTeamGenome } from './sim/engine.js'
 import { Evolution, WORKER_COUNT } from './ga/evolution.js'
+import { clearCheckpoint, loadCheckpoint, saveCheckpoint } from './ga/persistence.js'
 import { Arena3D } from './view/arena3d.js'
 import { HUD } from './ui/hud.js'
 
@@ -57,7 +58,7 @@ let evolution = null
 let hud = null
 
 // Les matchs sont déterministes : {genome, seed} suffit à revoir une passe.
-const records = [] // {id, genome, seed, generation, fitness, waves}
+let records = [] // {id, genome, seed, generation, fitness, waves}
 let replaySim = null
 let replayMeta = null // record en cours de rejeu
 let pinned = false // true si l'utilisateur a choisi un rejeu à la main
@@ -105,8 +106,27 @@ function describeImprovement(best, previous) {
   return `Gén. ${best.generation} — nouveau record ${Math.round(best.fitness)} (vague ${best.waves}, +${gain} %).`
 }
 
-function createEvolution() {
+async function createEvolution({ resume = true } = {}) {
+  let checkpoint = null
+  if (resume) {
+    try {
+      checkpoint = await loadCheckpoint()
+    } catch (error) {
+      console.error('Impossible de charger la sauvegarde de l’Arène.', error)
+      hud?.addLog('Sauvegarde illisible : nouvel entraînement démarré.')
+    }
+  }
+
+  if (checkpoint) {
+    records = checkpoint.records.map((record) => ({
+      ...record,
+      genome: record.genome.slice(),
+    }))
+    nextRecordId = Math.max(0, ...records.map((record) => record.id)) + 1
+  }
+
   evolution = new Evolution({
+    state: checkpoint?.evolution ?? null,
     onSnapshot: (workerId, genomeIndex, snap) => hud?.drawSnapshot(workerId, genomeIndex, snap),
     onGeneration: (gen, best, mean) => {
       hud?.setGenInfo(gen, best, mean)
@@ -122,8 +142,7 @@ function createEvolution() {
         fitness: best.fitness,
         waves: best.waves,
       }
-      records.unshift(record)
-      if (records.length > 20) records.pop()
+      records = [record, ...records].slice(0, 20)
       hud?.renderRecords(records, replayMeta?.id)
       // On ne vole pas le match en cours : le nouveau record passera
       // en rejeu à la fin de la passe actuelle (sauf rejeu épinglé).
@@ -134,7 +153,24 @@ function createEvolution() {
         else pendingRecord = record
       }
     },
+    onCheckpoint: async (state) => {
+      try {
+        await saveCheckpoint({ evolution: state, records })
+      } catch (error) {
+        console.error('Impossible de sauvegarder l’entraînement de l’Arène.', error)
+      }
+    },
   })
+
+  if (checkpoint) {
+    const lastHistory = checkpoint.evolution.history.at(-1)
+    const best = checkpoint.evolution.bestEver
+    hud?.setGenInfo(checkpoint.evolution.generation, best?.fitness ?? 0, lastHistory?.mean ?? 0)
+    hud?.drawChart(checkpoint.evolution.history)
+    hud?.addLog(`Entraînement repris à la génération ${checkpoint.evolution.generation}.`)
+    if (records[0]) startReplay(records[0])
+  }
+
   evolution.start()
   return evolution
 }
@@ -145,16 +181,21 @@ hud = new HUD({
     evolution.paused = !evolution.paused
     return evolution.paused
   },
-  onReset: () => {
+  onReset: async () => {
     evolution.stop()
-    records.length = 0
+    try {
+      await clearCheckpoint()
+    } catch (error) {
+      console.error('Impossible d’effacer la sauvegarde de l’Arène.', error)
+    }
+    records = []
     pendingRecord = null
     pinned = false
     hud.addLog('Nouveau départ : population réinitialisée, tout est à réapprendre.')
     hud.resetControls()
     hud.renderRecords(records, null)
     startReplay(bootstrap)
-    createEvolution()
+    await createEvolution({ resume: false })
   },
   onReplaySpeed: (s) => {
     replaySpeed = s
@@ -172,8 +213,8 @@ hud = new HUD({
   },
 })
 
-createEvolution()
-hud.renderRecords(records, bootstrap.id)
+await createEvolution()
+hud.renderRecords(records, replayMeta?.id ?? bootstrap.id)
 
 // ---- Boucle de rendu ----
 

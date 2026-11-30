@@ -12,21 +12,27 @@ const POP_SIZE = 48
 const ELITES = 4
 const FRESH = 2
 const SEEDS_PER_EVAL = 3
+const CHECKPOINT_EVERY = 25
 
 // Source unique pour le nombre de workers : le HUD s'aligne dessus.
 export const WORKER_COUNT = Math.min(11, Math.max(2, (navigator.hardwareConcurrency || 4) - 1))
 
 export class Evolution {
-  constructor({ onSnapshot, onGeneration, onNewBest }) {
-    this.rng = mulberry32((Math.random() * 2 ** 31) | 0)
+  constructor({ state = null, onSnapshot, onGeneration, onNewBest, onCheckpoint }) {
+    this.rng = mulberry32(state?.rngState ?? ((Math.random() * 2 ** 31) | 0))
     this.onSnapshot = onSnapshot
     this.onGeneration = onGeneration
     this.onNewBest = onNewBest
+    this.onCheckpoint = onCheckpoint
 
-    this.generation = 0
-    this.population = Array.from({ length: POP_SIZE }, () => randomTeamGenome(this.rng))
-    this.history = [] // {gen, best, mean}
-    this.bestEver = null // {genome, fitness, generation, seed, waves}
+    this.generation = state?.generation ?? 0
+    this.population =
+      state?.population.map((genome) => genome.slice()) ??
+      Array.from({ length: POP_SIZE }, () => randomTeamGenome(this.rng))
+    this.history = state?.history.map((entry) => ({ ...entry })) ?? [] // {gen, best, mean}
+    this.bestEver = state?.bestEver
+      ? { ...state.bestEver, genome: state.bestEver.genome.slice() }
+      : null // {genome, fitness, generation, seed, waves}
     this.running = false
     this.paused = false
 
@@ -40,6 +46,16 @@ export class Evolution {
 
   get workerCount() {
     return this.workers.length
+  }
+
+  exportState() {
+    return {
+      generation: this.generation,
+      rngState: this.rng.getState(),
+      population: this.population.map((genome) => genome.slice()),
+      history: this.history.map((entry) => ({ ...entry })),
+      bestEver: this.bestEver ? { ...this.bestEver, genome: this.bestEver.genome.slice() } : null,
+    }
   }
 
   handleMessage(msg) {
@@ -128,6 +144,9 @@ export class Evolution {
     }
     this.population = next
     this.generation++
+    if (this.generation % CHECKPOINT_EVERY === 0) {
+      await this.onCheckpoint?.(this.exportState())
+    }
   }
 
   async start() {
