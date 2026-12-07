@@ -39,6 +39,14 @@
     <td align="center"><sub>Vie intérieure des colons : motivation, buts de vie, cauchemar</sub></td>
     <td align="center"><sub>Santé mentale : les traumatismes non soignés deviennent des traits</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="assets/chemist-of-the-rim.webp" alt="Chemist of the Rim"></td>
+    <td width="50%"><img src="assets/parley-of-the-rim.webp" alt="Parley of the Rim"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Drogues signature : formules à affiner et labo qui devient un business</sub></td>
+    <td align="center"><sub>Diplomatie vivante : les factions se souviennent de tes actes</sub></td>
+  </tr>
 </table>
 
 **[Borne photobooth IA](https://purrlogic.dev)** · <sub>projet client</sub><br>
