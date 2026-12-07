@@ -32,20 +32,12 @@
 
 <table>
   <tr>
-    <td width="50%"><a href="https://github.com/PurrlogicTR/PurposeOfTheRim"><img src="assets/purpose-of-the-rim.webp" alt="Purpose of the Rim"></a></td>
+    <td width="50%"><a href="https://github.com/PurrlogicTR/rimworld-code-guard"><img src="assets/rimworld-code-guard.webp" alt="RimWorld Code Guard"></a></td>
     <td width="50%"><a href="https://github.com/PurrlogicTR/TraumaOfTheRim"><img src="assets/trauma-of-the-rim.webp" alt="Trauma of the Rim"></a></td>
   </tr>
   <tr>
-    <td align="center"><sub>Vie intérieure des colons : motivation, buts de vie, cauchemar</sub></td>
+    <td align="center"><sub>Skill d'agent IA pour coder des mods RimWorld : vraies API, code rapide, compatible 1.6 → 1.7</sub></td>
     <td align="center"><sub>Santé mentale : les traumatismes non soignés deviennent des traits</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="assets/chemist-of-the-rim.webp" alt="Chemist of the Rim"></td>
-    <td width="50%"><img src="assets/parley-of-the-rim.webp" alt="Parley of the Rim"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Drogues signature : formules à affiner et labo qui devient un business</sub></td>
-    <td align="center"><sub>Diplomatie vivante : les factions se souviennent de tes actes</sub></td>
   </tr>
 </table>
 
@@ -63,6 +55,9 @@ Studio d'images IA natif (Tauri 2 + Rust) : plusieurs fournisseurs derrière une
 
 **FX Suite** · <sub>code fermé</sub><br>
 Plugin Roblox d'effets visuels avec runtime partagé et app de revue.
+
+**[RimWorld Code Guard](https://github.com/PurrlogicTR/rimworld-code-guard)** · <sub>open source</sub><br>
+Skill pour agents IA qui écrivent des mods RimWorld : il les empêche d'inventer des API, de mélanger les versions et d'écrire du code lent.
 
 **[Purpose of the Rim](https://github.com/PurrlogicTR/PurposeOfTheRim)** · <sub>open source</sub><br>
 Mod RimWorld qui donne une vie intérieure aux colons : une motivation, des buts de vie, un cauchemar.
