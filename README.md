@@ -1,75 +1,50 @@
-<p align="center"><a href="https://purrlogic.dev"><img src="assets/banner.png" alt="Théo Rochet · Purrlogic"></a></p>
-<p align="center"><sub>Indie studio in Besançon, France: games, AI tools and custom apps, from prototype to production.</sub></p>
+### Théo Rochet · Développeur agentique & IA
 
-<p align="center">
-  <b>Je conçois des jeux, des outils IA et des apps sur mesure, du prototype à la mise en prod.</b><br>
-  Studio indépendant à Besançon · <a href="https://purrlogic.dev">purrlogic.dev</a>
-</p>
+Je conçois des agents IA et des automatisations qui tournent en production : assistants connectés à vos données, pipelines qui travaillent seuls, outils internes sur mesure.
+Freelance à Besançon, sous la marque **[Purrlogic](https://purrlogic.dev)**.
 
-<p align="center">
+<p>
   <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white">
-  <img src="https://img.shields.io/badge/Rust-000000?style=flat&logo=rust&logoColor=white">
   <img src="https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white">
-  <img src="https://img.shields.io/badge/Luau-Roblox-00A2FF?style=flat&logo=roblox&logoColor=white">
+  <img src="https://img.shields.io/badge/Rust-000000?style=flat&logo=rust&logoColor=white">
   <img src="https://img.shields.io/badge/Next.js-000000?style=flat&logo=nextdotjs&logoColor=white">
-  <img src="https://img.shields.io/badge/Tauri-24C8DB?style=flat&logo=tauri&logoColor=white">
-  <img src="https://img.shields.io/badge/Blender-E87D0D?style=flat&logo=blender&logoColor=white">
+  <img src="https://img.shields.io/badge/Claude_Code-D97757?style=flat&logo=anthropic&logoColor=white">
+  <img src="https://img.shields.io/badge/MCP-111111?style=flat">
 </p>
 
 ---
 
-### Ce que je construis
+### Ce que je fais
 
-**Des jeux.** Roblox, Steam, navigateur. Du game design au code, en passant par les modèles 3D et les effets.
+**Agents et systèmes multi-agents.** Des équipes d'agents qui se répartissent le travail, gardent une mémoire et rendent des comptes, avec des garde-fous sur ce qu'ils ont le droit de faire.
 
-**Des outils IA.** Génération d'images et de vidéos, agents, mémoire, pipelines qui tournent tout seuls.
+**Assistants IA sur vos données.** Chatbots RAG branchés sur vos documents et vos outils, déployés et suivis en production.
 
-**Des apps pour des clients.** Une idée floue au départ, un produit qui tourne chez eux à l'arrivée.
+**Automatisation.** Mails, documents, génération d'images et de vidéos, intégrations MCP : les tâches répétitives deviennent des pipelines qui tournent seuls.
+
+**Apps sur mesure.** Une idée floue au départ, un produit qui tourne chez vous à l'arrivée.
 
 ---
 
-### Projets phares
+### Réalisations
 
-<table>
-  <tr>
-    <td width="50%"><a href="https://github.com/PurrlogicTR/rimworld-code-guard"><img src="assets/rimworld-code-guard.webp" alt="RimWorld Code Guard"></a></td>
-    <td width="50%"><a href="https://github.com/PurrlogicTR/TraumaOfTheRim"><img src="assets/trauma-of-the-rim.webp" alt="Trauma of the Rim"></a></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Skill d'agent IA pour coder des mods RimWorld : vraies API, code rapide, compatible 1.6 → 1.7</sub></td>
-    <td align="center"><sub>Santé mentale : les traumatismes non soignés deviennent des traits</sub></td>
-  </tr>
-</table>
+**Borne photobooth IA** · <sub>projet client, en production</sub><br>
+Borne événementielle pour un loueur : photo, transformation IA, vidéo, QR code, licences et mises à jour signées à distance.
 
-**[Borne photobooth IA](https://purrlogic.dev)** · <sub>projet client</sub><br>
-Borne événementielle qui transforme les invités en œuvres IA : photo, vidéo, QR, licences, mises à jour signées. Développée pour un loueur événementiel.
-
-**La bande qui se souvient** · <sub>code fermé</sub><br>
-Jeu 2D dark fantasy pour Steam, en Rust et Bevy.
-
-**Mignoned** · <sub>code fermé</sub><br>
-Tycoon de créatures sur Roblox, publié.
+**Harness multi-agents** · <sub>code fermé</sub><br>
+Une orchestratrice et plusieurs équipes d'agents qui travaillent en parallèle : mémoire longue, passation entre sessions, contrôle qualité avant chaque livraison, validation humaine des actions sensibles.
 
 **Fox Brush** · <sub>code fermé</sub><br>
 Studio d'images IA natif (Tauri 2 + Rust) : plusieurs fournisseurs derrière une seule interface, historique unifié, pont MCP.
 
-**FX Suite** · <sub>code fermé</sub><br>
-Plugin Roblox d'effets visuels avec runtime partagé et app de revue.
-
 **[RimWorld Code Guard](https://github.com/PurrlogicTR/rimworld-code-guard)** · <sub>open source</sub><br>
-Skill pour agents IA qui écrivent des mods RimWorld : il les empêche d'inventer des API, de mélanger les versions et d'écrire du code lent.
-
-**[Purpose of the Rim](https://github.com/PurrlogicTR/PurposeOfTheRim)** · <sub>open source</sub><br>
-Mod RimWorld qui donne une vie intérieure aux colons : une motivation, des buts de vie, un cauchemar.
-
-**[Trauma of the Rim](https://github.com/PurrlogicTR/TraumaOfTheRim)** · <sub>open source</sub><br>
-Mod RimWorld de santé mentale : les traumatismes non soignés deviennent des traits permanents.
+Skill pour agents de code : il les empêche d'inventer des API, de mélanger les versions et d'écrire du code lent.
 
 ---
 
 ### Travailler ensemble
 
-Un jeu, un outil interne, une borne, un prototype à sortir vite ?
+Un agent, une automatisation, un outil interne à sortir vite ?
 **[purrlogic.dev](https://purrlogic.dev)** · theorochet.contact@gmail.com
 
-<p align="center"><sub>Autodidacte depuis 2017. Je livre ce qui marche, pas ce qui brille.</sub></p>
+<sub>Autodidacte depuis 2017. Je livre ce qui marche, pas ce qui brille.</sub>
