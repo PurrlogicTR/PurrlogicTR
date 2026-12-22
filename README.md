@@ -1,4 +1,7 @@
-<img src="banniere.webp" alt="Théo Rochet, développeur agentique &amp; IA" width="100%">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="banniere-claire.webp">
+  <img src="banniere-sombre.webp" alt="Théo Rochet, développeur agentique &amp; IA" width="100%">
+</picture>
 
 Je conçois des agents IA et des automatisations qui tournent en production : assistants connectés à vos données, pipelines qui travaillent seuls, outils internes sur mesure.
 Freelance à Besançon, sous la marque **[Purrlogic](https://purrlogic.dev)**.
