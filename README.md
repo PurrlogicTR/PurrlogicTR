@@ -26,6 +26,7 @@ Freelance à Besançon, sous la marque **[Purrlogic](https://purrlogic.dev)**.
 ### Contributions open source
 
 - **archify** : les accents et les mots non latins ne sont plus coupés dans les légendes. [PR fusionnée](https://github.com/tt-a1i/archify/pull/2150).
+- **WinRust** : « Désinstaller » lance bien la désinstallation des programmes MSI. [Correctif intégré](https://github.com/HuhDept/WinRust/commit/2cce64d62f32c7d7b23afdb00e844c85e0f50f67).
 - **Argus** : plus de fausse alerte quand le service n'est pas installé. [PR en relecture](https://github.com/Ray-lea/Argus/pull/884).
 
 ### Travailler ensemble
