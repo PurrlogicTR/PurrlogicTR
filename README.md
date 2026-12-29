@@ -23,6 +23,11 @@ Freelance à Besançon, sous la marque **[Purrlogic](https://purrlogic.dev)**.
 - **Fox Brush** : studio d'images IA natif, en Rust.
 - **[RimWorld Code Guard](https://github.com/PurrlogicTR/rimworld-code-guard)** : il empêche les agents de code d'inventer des API. Open source.
 
+### Contributions open source
+
+- **archify** : les accents et les mots non latins ne sont plus coupés dans les légendes. [PR fusionnée](https://github.com/tt-a1i/archify/pull/2150).
+- **Argus** : plus de fausse alerte quand le service n'est pas installé. [PR en relecture](https://github.com/Ray-lea/Argus/pull/884).
+
 ### Travailler ensemble
 
 Un agent, une automatisation, un outil interne à sortir vite ?<br>
